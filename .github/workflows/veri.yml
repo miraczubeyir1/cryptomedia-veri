@@ -1,0 +1,46 @@
+name: Piyasa verisi
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: veri
+  cancel-in-progress: false
+jobs:
+  guncelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: CoinGecko verisini çek
+        env:
+          CG_DEMO_KEY: ${{ secrets.CG_DEMO_KEY }}
+        run: python araclar/piyasa-guncelle.py
+      - name: Veri dosyalarını depoya kaydet
+        run: |
+          git config user.name "veri-botu"
+          git config user.email "veri-botu@users.noreply.github.com"
+          git add -A assets
+          git add -A sitemap-coinler.xml 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "veri güncellendi [skip ci]"
+          git push || (git pull --rebase && git push)
+      - name: Turhost'a yükle (FTP)
+        env:
+          FTP_SUNUCU: ${{ secrets.FTP_SUNUCU }}
+          FTP_KULLANICI: ${{ secrets.FTP_KULLANICI }}
+          FTP_SIFRE: ${{ secrets.FTP_SIFRE }}
+          FTP_KLASOR: ${{ secrets.FTP_KLASOR }}
+        run: |
+          set -e
+          klasor="${FTP_KLASOR:-public_html}"
+          for f in assets/piyasa-mini.js assets/piyasa-liste.js assets/piyasa-detay.js sitemap-coinler.xml; do
+            [ -s "$f" ] || { echo "atlandı (boş/yok): $f"; continue; }
+            curl --silent --show-error --fail --ssl --retry 3 --ftp-create-dirs \
+              --user "$FTP_KULLANICI:$FTP_SIFRE" -T "$f" "ftp://$FTP_SUNUCU/$klasor/$f"
+            echo "yüklendi: $f"
+          done
