@@ -13,8 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: CoinGecko verisini çek
@@ -28,7 +30,7 @@ jobs:
           git add -A assets
           git add -A sitemap-coinler.xml 2>/dev/null || true
           git diff --cached --quiet || git commit -m "veri güncellendi [skip ci]"
-          git push || (git pull --rebase && git push)
+          git push || (git pull --rebase -X theirs origin main && git push)
       - name: Turhost'a yükle (FTP)
         env:
           FTP_SUNUCU: ${{ secrets.FTP_SUNUCU }}
@@ -40,7 +42,9 @@ jobs:
           klasor="${FTP_KLASOR:-public_html}"
           for f in assets/piyasa-mini.js assets/piyasa-liste.js assets/piyasa-detay.js sitemap-coinler.xml; do
             [ -s "$f" ] || { echo "atlandı (boş/yok): $f"; continue; }
-            curl --silent --show-error --fail --ssl --retry 3 --ftp-create-dirs \
+            curl --silent --show-error --fail --ssl --ftp-create-dirs \
+              --connect-timeout 30 --retry 5 --retry-delay 10 --retry-all-errors \
+              --disable-epsv --ftp-skip-pasv-ip \
               --user "$FTP_KULLANICI:$FTP_SIFRE" -T "$f" "ftp://$FTP_SUNUCU/$klasor/$f"
             echo "yüklendi: $f"
           done
