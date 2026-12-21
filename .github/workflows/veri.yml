@@ -42,7 +42,7 @@ jobs:
           klasor="${FTP_KLASOR:-public_html}"
           for f in assets/piyasa-mini.js assets/piyasa-liste.js assets/piyasa-detay.js sitemap-coinler.xml; do
             [ -s "$f" ] || { echo "atlandı (boş/yok): $f"; continue; }
-            curl --silent --show-error --fail --ssl --ftp-create-dirs \
+                        curl -v --fail --ssl --ftp-create-dirs \
               --connect-timeout 30 --retry 5 --retry-delay 10 --retry-all-errors \
               --disable-epsv --ftp-skip-pasv-ip \
               --user "$FTP_KULLANICI:$FTP_SIFRE" -T "$f" "ftp://$FTP_SUNUCU/$klasor/$f"
